@@ -45,6 +45,63 @@
     --border: #2a2e2f;
     --radius: 8px;
   }
+
+  /* ── LIGHT THEME ── */
+  body.light {
+    --bg: #f2f0ec;
+    --bg2: #ffffff;
+    --bg3: #f7f5f2;
+    --bg4: #ede9e3;
+    --accent: #e8931a;
+    --accent2: #c97d12;
+    --accent3: #f5a623;
+    --text: #1a1a1a;
+    --text2: #4a4540;
+    --text3: #9a9490;
+    --green: #2e8f5e;
+    --red: #cc3333;
+    --blue: #3a7abf;
+    --border: #d8d3cc;
+  }
+
+  /* Theme transition */
+  body, .sidebar, .card, .chart-box, .table-box,
+  .exercise-block, .training-day-card, .health-box,
+  .history-item, .bottom-nav, .modal, .form-group input,
+  .form-group select, .form-group textarea {
+    transition: background 0.25s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+
+  /* Theme toggle button */
+  .theme-toggle {
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; cursor: pointer;
+    font-size: 20px; transition: all 0.15s;
+    border: 1px solid transparent;
+    color: var(--text3);
+  }
+  .theme-toggle:hover {
+    background: var(--bg3);
+    border-color: var(--border);
+    color: var(--text);
+  }
+  /* Mobile theme toggle in bottom nav */
+  .bottom-nav-theme {
+    flex: 1;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 2px; cursor: pointer;
+    font-size: 20px; color: var(--text3);
+    transition: all 0.15s;
+    border-top: 2px solid transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bottom-nav-theme span {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .bottom-nav-theme:active { transform: scale(0.92); }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
     background: var(--bg);
@@ -961,6 +1018,9 @@
       <span class="nav-tooltip">Povijest</span>
     </div>
   </div>
+  <div class="theme-toggle" onclick="toggleTheme()" id="theme-toggle-btn" title="Promijeni temu">
+    🌙
+  </div>
   <div class="sidebar-footer" onclick="showPage('backup')" id="bnav-sidebar-backup" style="cursor:pointer;" title="Backup & Podaci">
     <div class="sidebar-footer-icon">💾</div>
     <div class="sidebar-footer-text">Backup</div>
@@ -1365,6 +1425,9 @@
   <div class="bottom-nav-item" onclick="showPage('backup')" id="bnav-backup">
     💾<span>Backup</span>
   </div>
+  <div class="bottom-nav-theme" onclick="toggleTheme()" id="bnav-theme" title="Tema">
+    🌙<span id="bnav-theme-label">Tema</span>
+  </div>
 </nav>
 
 <!-- SAVE MODAL -->
@@ -1534,9 +1597,41 @@ function showPage(id) {
 }
 
 // ==============================
-// INIT
+// THEME TOGGLE
 // ==============================
+function toggleTheme() {
+  const isLight = document.body.classList.toggle('light');
+  localStorage.setItem('ironlog_theme', isLight ? 'light' : 'dark');
+  applyThemeUI(isLight);
+  // Redraw charts with new colours
+  updateDashboard();
+}
+
+function applyThemeUI(isLight) {
+  const icon  = isLight ? '☀️' : '🌙';
+  const label = isLight ? 'Light' : 'Dark';
+  const btn = document.getElementById('theme-toggle-btn');
+  const mobileBtn = document.getElementById('bnav-theme');
+  const mobileLbl = document.getElementById('bnav-theme-label');
+  if (btn) btn.textContent = icon;
+  if (mobileBtn) mobileBtn.childNodes[0].textContent = icon;
+  if (mobileLbl) mobileLbl.textContent = label;
+}
+
+function loadSavedTheme() {
+  const saved = localStorage.getItem('ironlog_theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  // Default: koristiš system preference, override sa saved
+  const useLight = saved === 'light' || (!saved && !prefersDark);
+  if (useLight) document.body.classList.add('light');
+  applyThemeUI(useLight);
+}
+
+
 document.addEventListener('DOMContentLoaded', () => {
+  // Učitaj temu odmah
+  loadSavedTheme();
+
   // Set today
   const now = new Date();
   document.getElementById('today-date').innerHTML = now.toLocaleDateString('hr-HR', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
@@ -2423,22 +2518,22 @@ function formatDate(dateStr) {
   return new Date(dateStr).toLocaleDateString('hr-HR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-<!-- ── SERVICE WORKER REGISTRACIJA ── -->
+</script>
+
+<!-- Service Worker registracija -->
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
       .then(reg => {
-        console.log('[IronLog] Service Worker registriran:', reg.scope);
-        // Provjeri ima li update
+        console.log('[IronLog] SW registriran:', reg.scope);
         reg.addEventListener('updatefound', () => {
           const newSW = reg.installing;
           newSW.addEventListener('statechange', () => {
             if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
-              // Nova verzija dostupna
               const banner = document.createElement('div');
-              banner.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#f5a623;color:#000;padding:10px 20px;border-radius:8px;font-family:Barlow Condensed,sans-serif;font-weight:700;font-size:14px;z-index:9999;cursor:pointer;text-transform:uppercase;letter-spacing:0.05em;';
-              banner.textContent = '🔄 Nova verzija dostupna — klikni za update';
+              banner.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#f5a623;color:#000;padding:10px 20px;border-radius:8px;font-family:Barlow Condensed,sans-serif;font-weight:700;font-size:14px;z-index:9999;cursor:pointer;text-transform:uppercase;letter-spacing:0.05em;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+              banner.textContent = 'Nova verzija — klikni za update';
               banner.onclick = () => window.location.reload();
               document.body.appendChild(banner);
               setTimeout(() => banner.remove(), 8000);
