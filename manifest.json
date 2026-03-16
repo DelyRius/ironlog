@@ -1,0 +1,44 @@
+{
+  "name": "IronLog — Plan Treninga",
+  "short_name": "IronLog",
+  "description": "Osobni plan snažnog treninga s praćenjem napretka, kardia i backupom podataka.",
+  "start_url": "/ironlog/trening-plan.html",
+  "scope": "/ironlog/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0f0f",
+  "theme_color": "#f5a623",
+  "lang": "hr",
+  "categories": ["fitness", "health", "sports"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Bilježi Trening",
+      "short_name": "Trening",
+      "description": "Otvori log treninga",
+      "url": "/ironlog/trening-plan.html#log",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Backup Podataka",
+      "short_name": "Backup",
+      "description": "Izvezi backup podataka",
+      "url": "/ironlog/trening-plan.html#backup",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

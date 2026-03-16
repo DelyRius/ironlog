@@ -1,0 +1,2454 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>IronLog — Plan Treninga</title>
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="manifest.json">
+
+<!-- Theme & Status Bar -->
+<meta name="theme-color" content="#f5a623">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IronLog">
+
+<!-- Apple Touch Icons -->
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
+
+<!-- Favicon -->
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+
+<!-- SEO -->
+<meta name="description" content="Osobni plan snažnog treninga — praćenje volumena, kardia i napretka.">
+
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0f0f;
+    --bg2: #141718;
+    --bg3: #1c1f20;
+    --bg4: #242829;
+    --accent: #f5a623;
+    --accent2: #e8931a;
+    --accent3: #ffc55a;
+    --text: #e8e4dc;
+    --text2: #a09a90;
+    --text3: #6b6560;
+    --green: #4caf7d;
+    --red: #e05555;
+    --blue: #5b9bd5;
+    --border: #2a2e2f;
+    --radius: 8px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    font-size: 15px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  h1,h2,h3,h4 { font-family: 'Barlow Condensed', sans-serif; letter-spacing: 0.02em; }
+
+  /* SIDEBAR */
+  .sidebar {
+    position: fixed;
+    left: 0; top: 0;
+    width: 72px;
+    height: 100vh;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 100;
+    padding: 0;
+  }
+  .sidebar-logo {
+    width: 100%;
+    padding: 18px 0 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .sidebar-logo-icon {
+    font-size: 26px;
+    line-height: 1;
+  }
+  .sidebar-logo-text {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+  .nav {
+    padding: 12px 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+  }
+  .nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    cursor: pointer;
+    color: var(--text3);
+    font-size: 22px;
+    transition: all 0.18s;
+    border: 2px solid transparent;
+  }
+  .nav-item:hover {
+    color: var(--text);
+    background: var(--bg3);
+    border-color: var(--border);
+  }
+  .nav-item.active {
+    color: #000;
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 16px rgba(245,166,35,0.35);
+  }
+  .nav-item .nav-tooltip {
+    position: absolute;
+    left: 60px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--bg4);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    padding: 6px 12px;
+    border-radius: 6px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 200;
+  }
+  .nav-item .nav-tooltip::before {
+    content: '';
+    position: absolute;
+    right: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 5px solid transparent;
+    border-right-color: var(--border);
+  }
+  .nav-item:hover .nav-tooltip { opacity: 1; }
+  .sidebar-footer {
+    width: 100%;
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .sidebar-footer-icon { font-size: 18px; }
+  .sidebar-footer-text {
+    font-size: 9px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  /* MAIN */
+  .main {
+    margin-left: 72px;
+    min-height: 100vh;
+    padding: 32px 36px;
+  }
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* TOPBAR */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+  }
+  .topbar h2 {
+    font-size: 36px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .topbar-date {
+    font-size: 13px;
+    color: var(--text3);
+    text-align: right;
+  }
+
+  /* CARDS */
+  .cards-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+  }
+  .card-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin-bottom: 8px;
+  }
+  .card-value {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 38px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .card-sub {
+    font-size: 12px;
+    color: var(--text3);
+    margin-top: 4px;
+  }
+  .card-accent { border-top: 3px solid var(--accent); }
+  .card-green { border-top: 3px solid var(--green); }
+  .card-blue { border-top: 3px solid var(--blue); }
+  .card-red { border-top: 3px solid var(--red); }
+
+  /* CHARTS */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 28px;
+  }
+  .chart-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+  .chart-box.wide { grid-column: span 2; }
+  .chart-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text2);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .chart-title span { color: var(--accent); }
+  canvas { max-height: 240px; }
+
+  /* TABLE */
+  .table-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .table-header {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .table-header h3 {
+    font-size: 18px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    background: var(--bg3);
+    padding: 11px 16px;
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    font-weight: 600;
+  }
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    color: var(--text);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg3); }
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-orange { background: rgba(245,166,35,0.15); color: var(--accent); }
+  .badge-green { background: rgba(76,175,125,0.15); color: var(--green); }
+  .badge-blue { background: rgba(91,155,213,0.15); color: var(--blue); }
+  .badge-red { background: rgba(224,85,85,0.15); color: var(--red); }
+
+  /* BUTTONS */
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: var(--accent3); }
+  .btn-ghost { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--accent); }
+  .btn-danger { background: rgba(224,85,85,0.15); color: var(--red); border: 1px solid rgba(224,85,85,0.3); }
+  .btn-danger:hover { background: rgba(224,85,85,0.25); }
+  .btn-sm { padding: 6px 14px; font-size: 13px; }
+  .btn-green { background: var(--green); color: #000; }
+  .btn-green:hover { background: #5cc48f; }
+
+  /* FORMS */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); }
+  .form-group input, .form-group select, .form-group textarea {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    padding: 10px 14px;
+    font-family: 'Barlow', sans-serif;
+    font-size: 14px;
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .form-group select option { background: var(--bg3); }
+
+  /* WORKOUT LOG */
+  .workout-day-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .day-tab {
+    padding: 8px 16px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--text2);
+    transition: all 0.2s;
+  }
+  .day-tab:hover { border-color: var(--accent); color: var(--text); }
+  .day-tab.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+  .exercise-set-row {
+    display: grid;
+    grid-template-columns: 30px 1fr 80px 80px 80px 40px;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    background: var(--bg3);
+    border-radius: 6px;
+  }
+  .set-num {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .exercise-block {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .exercise-block-header {
+    padding: 14px 18px;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .exercise-block-header h4 {
+    font-size: 17px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .exercise-block-body { padding: 14px 18px; }
+  .set-header {
+    display: grid;
+    grid-template-columns: 30px 1fr 80px 80px 80px 40px;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    padding: 0 12px;
+  }
+  .done-check {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    font-size: 12px;
+  }
+  .done-check.checked { background: var(--green); border-color: var(--green); }
+
+  /* PLAN SECTION */
+  .phase-header {
+    background: linear-gradient(135deg, var(--bg3) 0%, var(--bg2) 100%);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 20px;
+  }
+  .phase-header h3 { font-size: 26px; font-weight: 800; text-transform: uppercase; }
+  .phase-header p { color: var(--text2); margin-top: 6px; font-size: 14px; }
+  .phase-meta { display: flex; gap: 20px; margin-top: 12px; }
+  .phase-meta-item { font-size: 12px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; }
+  .phase-meta-item strong { color: var(--accent); }
+
+  .training-day-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .training-day-header {
+    padding: 16px 22px;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+  }
+  .training-day-header:hover { background: var(--bg4); }
+  .day-badge {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent);
+    min-width: 36px;
+  }
+  .training-day-header h4 { font-size: 18px; font-weight: 700; text-transform: uppercase; flex: 1; }
+  .training-day-body { padding: 0 22px 16px; }
+  .exercise-row {
+    display: grid;
+    grid-template-columns: 1fr 70px 100px;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    align-items: start;
+  }
+  .exercise-row:last-child { border-bottom: none; }
+  .exercise-name { font-weight: 600; font-size: 14px; color: var(--text); }
+  .exercise-note { font-size: 12px; color: var(--text3); margin-top: 3px; line-height: 1.4; }
+  .exercise-sets { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 700; color: var(--accent); text-align: center; }
+  .exercise-reps { font-size: 13px; color: var(--text2); text-align: center; }
+  .col-header-small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); }
+
+  /* HEALTH NOTES */
+  .health-box {
+    background: rgba(245,166,35,0.07);
+    border: 1px solid rgba(245,166,35,0.25);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 20px;
+  }
+  .health-box h4 { font-size: 14px; font-weight: 700; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .health-box ul { list-style: none; }
+  .health-box li { font-size: 13px; color: var(--text2); padding: 3px 0; }
+  .health-box li:before { content: '→ '; color: var(--accent); }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    max-width: 500px;
+    width: 90%;
+    animation: fadeIn 0.2s ease;
+  }
+  .modal h3 {
+    font-size: 24px;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    color: var(--accent);
+  }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+  /* PROGRESS BAR */
+  .prog-bar-wrap { background: var(--bg3); border-radius: 4px; height: 6px; margin-top: 6px; }
+  .prog-bar-fill { height: 6px; border-radius: 4px; background: var(--accent); transition: width 0.5s ease; }
+  .prog-bar-fill.green { background: var(--green); }
+  .prog-bar-fill.blue { background: var(--blue); }
+
+  /* KARDIO */
+  .cardio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+  .cardio-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .cardio-card:hover { border-color: var(--accent); }
+  .cardio-card h4 { font-size: 18px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }
+  .cardio-card p { font-size: 13px; color: var(--text3); }
+
+  /* HISTORY */
+  .history-item {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .history-item-left h4 { font-size: 16px; font-weight: 700; text-transform: uppercase; }
+  .history-item-left p { font-size: 13px; color: var(--text3); margin-top: 3px; }
+  .history-stats { display: flex; gap: 20px; }
+  .history-stat { text-align: center; }
+  .history-stat-val { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 700; color: var(--accent); }
+  .history-stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+  /* INPUT NUMBER */
+  input[type=number] { -moz-appearance: textfield; }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  .section-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--text3);
+    font-size: 14px;
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+
+  .toggle-arrow { font-size: 18px; transition: transform 0.2s; }
+  .toggle-arrow.open { transform: rotate(180deg); }
+
+  /* BOTTOM NAV — mobile only, hidden on desktop */
+  .bottom-nav {
+    display: none;
+  }
+
+  /* ============================
+     MOBILE — max 768px
+  ============================ */
+  @media (max-width: 768px) {
+
+    /* Hide desktop sidebar */
+    .sidebar { display: none; }
+
+    /* Main: no left margin, padding-bottom for tab bar */
+    .main {
+      margin-left: 0;
+      padding: 16px 14px 90px;
+    }
+
+    /* Bottom navigation bar */
+    .bottom-nav {
+      display: flex;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 68px;
+      background: var(--bg2);
+      border-top: 1px solid var(--border);
+      z-index: 200;
+      align-items: stretch;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .bottom-nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      font-size: 22px;
+      color: var(--text3);
+      transition: all 0.15s;
+      border-top: 2px solid transparent;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bottom-nav-item span {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      line-height: 1;
+    }
+    .bottom-nav-item.active {
+      color: var(--accent);
+      border-top-color: var(--accent);
+    }
+    .bottom-nav-item:active { transform: scale(0.92); }
+
+    /* Topbar */
+    .topbar {
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .topbar h2 { font-size: 26px; }
+    .topbar-date { font-size: 11px; }
+    .topbar .btn { font-size: 13px; padding: 8px 14px; }
+
+    /* Cards: 2 columns */
+    .cards-row {
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .card { padding: 14px 14px; }
+    .card-value { font-size: 30px; }
+    .card-label { font-size: 10px; }
+    .card-sub { font-size: 11px; }
+
+    /* Charts: single column */
+    .chart-grid {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .chart-box.wide { grid-column: span 1; }
+    .chart-box { padding: 16px 14px; }
+    canvas { max-height: 200px; }
+
+    /* Tables: horizontal scroll */
+    .table-box { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { min-width: 520px; }
+    th, td { padding: 10px 12px; font-size: 12px; }
+
+    /* Forms: single column */
+    .form-row { grid-template-columns: 1fr; gap: 12px; }
+    .form-row-3 { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group input, .form-group select, .form-group textarea {
+      font-size: 16px; /* prevent iOS zoom */
+      padding: 12px 14px;
+    }
+
+    /* Exercise set row — simplified for mobile */
+    .set-header {
+      grid-template-columns: 28px 80px 80px 80px 36px;
+      gap: 6px;
+      padding: 0 8px;
+    }
+    .set-header > div:nth-child(2) { display: none; } /* hide exercise name col */
+    .exercise-set-row {
+      grid-template-columns: 28px 80px 80px 80px 36px;
+      gap: 6px;
+      padding: 8px;
+    }
+    .exercise-set-row > *:nth-child(2) { display: none; } /* hide name in set row */
+    .set-num { font-size: 16px; }
+    .exercise-block-body { padding: 10px 10px; }
+    .exercise-block-header { padding: 12px 14px; }
+    .exercise-block-header h4 { font-size: 14px; }
+
+    /* Plan section */
+    .phase-header { padding: 14px 16px; margin-bottom: 14px; }
+    .phase-header h3 { font-size: 20px; }
+    .phase-header p { font-size: 13px; }
+    .phase-meta { flex-wrap: wrap; gap: 10px; }
+    .phase-meta-item { font-size: 11px; }
+    .training-day-header { padding: 12px 14px; gap: 10px; }
+    .training-day-header h4 { font-size: 15px; }
+    .day-badge { font-size: 16px; min-width: 28px; }
+    .training-day-body { padding: 0 14px 12px; }
+    .exercise-row { grid-template-columns: 1fr 44px 80px; gap: 8px; padding: 10px 0; }
+    .exercise-name { font-size: 13px; }
+    .exercise-note { font-size: 11px; }
+    .exercise-sets { font-size: 18px; }
+    .exercise-reps { font-size: 12px; }
+
+    /* Health box */
+    .health-box { padding: 12px 14px; }
+    .health-box li { font-size: 12px; }
+
+    /* History items */
+    .history-item {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+    }
+    .history-stats {
+      width: 100%;
+      justify-content: flex-start;
+      gap: 16px;
+    }
+    .history-stat-val { font-size: 20px; }
+
+    /* Modal */
+    .modal-overlay { align-items: flex-end; }
+    .modal {
+      width: 100%;
+      max-width: 100%;
+      border-radius: 16px 16px 0 0;
+      padding: 24px 20px;
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+    .modal-actions { flex-direction: column; }
+    .modal-actions .btn { width: 100%; justify-content: center; }
+
+    /* Section title */
+    .section-title { font-size: 17px; margin-bottom: 12px; }
+
+    /* Cardio grid */
+    .cardio-grid { grid-template-columns: 1fr; gap: 10px; }
+
+    /* Progress page */
+    #exercise-progress-box { padding: 14px; }
+
+    /* History topbar wrapping */
+    #page-povijest .topbar { align-items: flex-start; }
+    #page-povijest .topbar > div { flex-wrap: wrap; gap: 8px; }
+    #history-filter { font-size: 13px; padding: 6px 10px; }
+  }
+
+  /* Small phones */
+  @media (max-width: 380px) {
+    .cards-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .card-value { font-size: 26px; }
+    .main { padding: 12px 10px 90px; }
+    .topbar h2 { font-size: 22px; }
+    .form-row-3 { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* BACKUP PAGE */
+  .backup-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 28px;
+  }
+  .backup-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+  }
+  .backup-card-icon { font-size: 44px; line-height: 1; }
+  .backup-card h3 {
+    font-size: 22px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .backup-card p {
+    font-size: 13px;
+    color: var(--text3);
+    line-height: 1.5;
+    flex: 1;
+  }
+  .backup-card .btn { width: 100%; margin-top: 4px; }
+  .backup-card-export { border-top: 3px solid var(--green); }
+  .backup-card-import { border-top: 3px solid var(--blue); }
+  .backup-info-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 20px;
+  }
+  .backup-info-box h4 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 14px;
+    letter-spacing: 0.05em;
+  }
+  .backup-stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .backup-stat-row:last-child { border-bottom: none; }
+  .backup-stat-label { color: var(--text3); }
+  .backup-stat-val { font-weight: 600; color: var(--text); }
+  .backup-stat-val.good { color: var(--green); }
+  .backup-stat-val.warn { color: var(--accent); }
+  .backup-stat-val.bad { color: var(--red); }
+  .backup-history {
+    margin-top: 12px;
+  }
+  .backup-history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    background: var(--bg3);
+    border-radius: 6px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .backup-history-item-left { color: var(--text2); }
+  .backup-history-item-right { color: var(--text3); font-size: 12px; }
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--text3);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 12px;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(245,166,35,0.05);
+  }
+  .drop-zone-icon { font-size: 32px; margin-bottom: 8px; }
+  @media (max-width: 768px) {
+    .backup-grid { grid-template-columns: 1fr; gap: 14px; }
+    .backup-card { padding: 20px 18px; }
+  }
+
+  .note-tag {
+    display: inline-block;
+    background: rgba(91,155,213,0.15);
+    color: var(--blue);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 11px;
+    margin-left: 8px;
+  }
+  .tag-hashimoto { background: rgba(224,85,85,0.15); color: var(--red); }
+  .tag-jetra { background: rgba(76,175,125,0.15); color: var(--green); }
+
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon">🏋️</div>
+    <div class="sidebar-logo-text">Iron</div>
+  </div>
+  <div class="nav">
+    <div class="nav-item active" onclick="showPage('dashboard')" title="Dashboard">
+      📊
+      <span class="nav-tooltip">Dashboard</span>
+    </div>
+    <div class="nav-item" onclick="showPage('plan')" title="Plan Treninga">
+      📋
+      <span class="nav-tooltip">Plan Treninga</span>
+    </div>
+    <div class="nav-item" onclick="showPage('log')" title="Bilježi Trening">
+      💪
+      <span class="nav-tooltip">Bilježi Trening</span>
+    </div>
+    <div class="nav-item" onclick="showPage('kardio')" title="Kardio Log">
+      🚴
+      <span class="nav-tooltip">Kardio Log</span>
+    </div>
+    <div class="nav-item" onclick="showPage('napredak')" title="Napredak">
+      📈
+      <span class="nav-tooltip">Napredak</span>
+    </div>
+    <div class="nav-item" onclick="showPage('povijest')" title="Povijest">
+      🗓️
+      <span class="nav-tooltip">Povijest</span>
+    </div>
+  </div>
+  <div class="sidebar-footer" onclick="showPage('backup')" id="bnav-sidebar-backup" style="cursor:pointer;" title="Backup & Podaci">
+    <div class="sidebar-footer-icon">💾</div>
+    <div class="sidebar-footer-text">Backup</div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- DASHBOARD -->
+  <div id="page-dashboard" class="page active">
+    <div class="topbar">
+      <h2>Dashboard</h2>
+      <div class="topbar-date" id="today-date"></div>
+    </div>
+
+    <div class="cards-row">
+      <div class="card card-accent">
+        <div class="card-label">Ukupno treninga</div>
+        <div class="card-value" id="stat-total">0</div>
+        <div class="card-sub">zabilježenih sessiona</div>
+      </div>
+      <div class="card card-green">
+        <div class="card-label">Ovaj tjedan</div>
+        <div class="card-value" id="stat-week">0</div>
+        <div class="card-sub">treninga (cilj: 3)</div>
+      </div>
+      <div class="card card-blue">
+        <div class="card-label">Tjedni volumen</div>
+        <div class="card-value" id="stat-volume">0</div>
+        <div class="card-sub">kg ukupno (serije × kg)</div>
+      </div>
+      <div class="card card-red">
+        <div class="card-label">Kardio sessioni</div>
+        <div class="card-value" id="stat-cardio">0</div>
+        <div class="card-sub">ovaj tjedan</div>
+      </div>
+    </div>
+
+    <div class="health-box">
+      <h4>⚕️ Zdravstveni Podsjetnici</h4>
+      <ul>
+        <li>Prati razinu energije — ako si iscrpljen 2+ tjedna, smanji volumen za 30% (Hashimoto)</li>
+        <li>Zona 2 kardio = max 130 otkucaja/min — Air Bike lagano i konstantno</li>
+        <li>Deload tjedan svaka 4–6 tjedana — smanji težinu na 60%, volumen na 50%</li>
+        <li>San minimum 7–8h — kritičan za oporavak i T4→T3 konverziju</li>
+      </ul>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-box">
+        <div class="chart-title">📊 <span>Tjedni volumen</span> (kg)</div>
+        <canvas id="chartWeeklyVol"></canvas>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">🚴 <span>Kardio minuti</span> po tjednu</div>
+        <canvas id="chartCardio"></canvas>
+      </div>
+      <div class="chart-box wide">
+        <div class="chart-title">📅 <span>Volumen po danu</span> — posljednjih 30 dana</div>
+        <canvas id="chartDaily"></canvas>
+      </div>
+    </div>
+
+    <div class="section-title">Sljedeći Trening</div>
+    <div id="next-workout-card"></div>
+  </div>
+
+  <!-- PLAN TRENINGA -->
+  <div id="page-plan" class="page">
+    <div class="topbar">
+      <h2>Plan Treninga</h2>
+    </div>
+
+    <!-- FAZA 1 -->
+    <div class="phase-header">
+      <h3>🔵 Faza 1 — Temelj</h3>
+      <p>Full Body · 3x tjedno · Ponedjeljak / Srijeda / Petak</p>
+      <div class="phase-meta">
+        <div class="phase-meta-item">Tjedni: <strong>1–8</strong></div>
+        <div class="phase-meta-item">Odmor između serija: <strong>90–120 sec</strong></div>
+        <div class="phase-meta-item">RPE: <strong>6–7/10</strong></div>
+        <div class="phase-meta-item">Progresija: <strong>+2.5kg/tjedan</strong></div>
+      </div>
+    </div>
+
+    <div id="plan-faza1"></div>
+
+    <br>
+    <!-- FAZA 2 -->
+    <div class="phase-header" style="border-left-color: var(--red);">
+      <h3>🔴 Faza 2 — Nadogradnja</h3>
+      <p>Upper/Lower Split · 4x tjedno · Pon / Uto / Čet / Pet</p>
+      <div class="phase-meta">
+        <div class="phase-meta-item">Tjedni: <strong>9–16</strong></div>
+        <div class="phase-meta-item">Odmor: <strong>2 min</strong></div>
+        <div class="phase-meta-item">RPE: <strong>7–8/10</strong></div>
+      </div>
+    </div>
+    <div id="plan-faza2"></div>
+
+    <br>
+    <!-- KARDIO PLAN -->
+    <div class="phase-header" style="border-left-color: var(--blue);">
+      <h3>🚴 Kardio Plan — Air Bike</h3>
+      <p>Zona 2 · Steady State · Max puls 130 otkucaja/min</p>
+    </div>
+    <div class="table-box">
+      <table>
+        <tr>
+          <th>Dan</th><th>Aktivnost</th><th>Trajanje</th><th>Intenzitet</th><th>Napomena</th>
+        </tr>
+        <tr>
+          <td><span class="badge badge-blue">Utorak</span></td>
+          <td>Air Bike — Steady State</td>
+          <td>25–35 min</td>
+          <td>Zona 2 (100–130 bpm)</td>
+          <td>Možeš govoriti dok pedalaš</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-blue">Četvrtak</span></td>
+          <td>Air Bike — Steady State</td>
+          <td>20–30 min</td>
+          <td>Zona 2 (100–130 bpm)</td>
+          <td>Lagano, konstantno</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-green">Subota</span></td>
+          <td>Hod u prirodi</td>
+          <td>40–60 min</td>
+          <td>Aktivan odmor</td>
+          <td>Snižava kortizol, dobro za Hashimoto</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="health-box">
+      <h4>⚠️ Air Bike — Hashimoto Protocol</h4>
+      <ul>
+        <li>NIKAD HIIT u prvoj fazi — previše kortizola pogoršava autoimuno stanje</li>
+        <li>Faza 2 (8+ tjedana): dopušteni blagi intervali — 20 sec umjereno / 40 sec lagano × 10</li>
+        <li>Kupi pulsmetar — drži se ispod 130 bpm bez iznimke</li>
+        <li>Ako si umoran ili bolestan — preskoči kardio, ne trening snage</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- LOG TRENINGA -->
+  <div id="page-log" class="page">
+    <div class="topbar">
+      <h2>Bilježi Trening</h2>
+      <button class="btn btn-primary" onclick="openSaveModal()">💾 Spremi Session</button>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Datum treninga</label>
+        <input type="date" id="log-date">
+      </div>
+      <div class="form-group">
+        <label>Odaberi Trening Dan</label>
+        <select id="log-day-select" onchange="loadWorkoutTemplate()">
+          <option value="">— odaberi —</option>
+          <optgroup label="FAZA 1 (Full Body)">
+            <option value="f1a">Faza 1 — Trening A (Ponedjeljak)</option>
+            <option value="f1b">Faza 1 — Trening B (Srijeda)</option>
+            <option value="f1c">Faza 1 — Trening C (Petak)</option>
+          </optgroup>
+          <optgroup label="FAZA 2 (Upper/Lower)">
+            <option value="f2dl1">Faza 2 — Donji 1 (Ponedjeljak)</option>
+            <option value="f2go1">Faza 2 — Gornji 1 (Utorak)</option>
+            <option value="f2dl2">Faza 2 — Donji 2 (Četvrtak)</option>
+            <option value="f2go2">Faza 2 — Gornji 2 (Petak)</option>
+          </optgroup>
+        </select>
+      </div>
+    </div>
+
+    <div id="workout-log-area"></div>
+
+    <div class="form-group" style="margin-top:16px;">
+      <label>Napomene / Osjećaj (0–10)</label>
+      <textarea id="log-notes" rows="3" placeholder="Kako si se osjećao? Šta je bilo teško? Energetska razina..."></textarea>
+    </div>
+  </div>
+
+  <!-- KARDIO LOG -->
+  <div id="page-kardio" class="page">
+    <div class="topbar">
+      <h2>Kardio Log</h2>
+    </div>
+
+    <div class="section-title">Dodaj Kardio Session</div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Datum</label>
+        <input type="date" id="cardio-date">
+      </div>
+      <div class="form-group">
+        <label>Tip</label>
+        <select id="cardio-type">
+          <option value="airbike">Air Bike — Zona 2</option>
+          <option value="airbike-int">Air Bike — Intervali (Faza 2)</option>
+          <option value="hod">Hod / Šetnja</option>
+          <option value="bicikl">Bicikl (vanjski)</option>
+          <option value="ostalo">Ostalo</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row-3">
+      <div class="form-group">
+        <label>Trajanje (min)</label>
+        <input type="number" id="cardio-duration" placeholder="30">
+      </div>
+      <div class="form-group">
+        <label>Avg puls (bpm)</label>
+        <input type="number" id="cardio-hr" placeholder="120">
+      </div>
+      <div class="form-group">
+        <label>Subjektivni napor (1–10)</label>
+        <input type="number" id="cardio-rpe" placeholder="5" min="1" max="10">
+      </div>
+    </div>
+    <div class="form-group" style="margin-bottom:20px;">
+      <label>Napomene</label>
+      <input type="text" id="cardio-notes" placeholder="Kako se osjećaš? Energija?">
+    </div>
+    <button class="btn btn-primary" onclick="saveCardio()">💾 Spremi Kardio</button>
+
+    <br><br>
+    <div class="section-title">Povijest Kardia</div>
+    <div id="cardio-history-list"></div>
+  </div>
+
+  <!-- NAPREDAK -->
+  <div id="page-napredak" class="page">
+    <div class="topbar">
+      <h2>Napredak</h2>
+    </div>
+
+    <div class="cards-row">
+      <div class="card card-accent">
+        <div class="card-label">Ukupni volumen</div>
+        <div class="card-value" id="prog-total-vol">0</div>
+        <div class="card-sub">kg (sve serije)</div>
+      </div>
+      <div class="card card-green">
+        <div class="card-label">Ukupno treninga</div>
+        <div class="card-value" id="prog-total-sessions">0</div>
+        <div class="card-sub">zabilježenih</div>
+      </div>
+      <div class="card card-blue">
+        <div class="card-label">Ukupno kardio</div>
+        <div class="card-value" id="prog-total-cardio-min">0</div>
+        <div class="card-sub">minuta</div>
+      </div>
+      <div class="card card-red">
+        <div class="card-label">Avg volumen/trening</div>
+        <div class="card-value" id="prog-avg-vol">0</div>
+        <div class="card-sub">kg po sesssion</div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-box wide">
+        <div class="chart-title">📊 <span>Månačni volumen</span> — ukupno po mjesecu</div>
+        <canvas id="chartMonthly"></canvas>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">🏋️ <span>Distribucija treninga</span> po tipu</div>
+        <canvas id="chartTypeDonut"></canvas>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">📅 <span>Treninzi</span> po danu u tjednu</div>
+        <canvas id="chartDayDist"></canvas>
+      </div>
+    </div>
+
+    <div class="section-title">Praćenje Pojedinih Vježbi</div>
+    <div class="form-group" style="max-width:320px; margin-bottom:20px;">
+      <label>Odaberi vježbu za prikaz napretka</label>
+      <select id="exercise-tracker-select" onchange="renderExerciseProgress()">
+        <option value="">— odaberi vježbu —</option>
+      </select>
+    </div>
+    <div class="chart-box" id="exercise-progress-box" style="display:none;">
+      <div class="chart-title">💪 <span id="exercise-prog-title">Vježba</span> — Max težina po sesssion</div>
+      <canvas id="chartExercise"></canvas>
+    </div>
+  </div>
+
+  <!-- POVIJEST -->
+  <div id="page-povijest" class="page">
+    <div class="topbar">
+      <h2>Povijest Treninga</h2>
+      <div style="display:flex;gap:10px;">
+        <select id="history-filter" onchange="renderHistory()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:var(--radius);font-family:Barlow,sans-serif;font-size:14px;">
+          <option value="all">Svi treninzi</option>
+          <option value="snaga">Samo snaga</option>
+          <option value="kardio">Samo kardio</option>
+        </select>
+        <button class="btn btn-danger btn-sm" onclick="confirmClear()">🗑️ Briši sve</button>
+      </div>
+    </div>
+    <div id="history-list"></div>
+  </div>
+
+  <!-- BACKUP -->
+  <div id="page-backup" class="page">
+    <div class="topbar">
+      <h2>💾 Backup & Podaci</h2>
+    </div>
+
+    <!-- Status box -->
+    <div class="backup-info-box">
+      <h4>📊 Status Podataka</h4>
+      <div class="backup-stat-row">
+        <span class="backup-stat-label">Zabilježenih treninga snage</span>
+        <span class="backup-stat-val good" id="bkp-workouts">—</span>
+      </div>
+      <div class="backup-stat-row">
+        <span class="backup-stat-label">Zabilježenih kardio sessiona</span>
+        <span class="backup-stat-val good" id="bkp-cardios">—</span>
+      </div>
+      <div class="backup-stat-row">
+        <span class="backup-stat-label">Ukupni volumen (kg)</span>
+        <span class="backup-stat-val" id="bkp-volume">—</span>
+      </div>
+      <div class="backup-stat-row">
+        <span class="backup-stat-label">Pohrana podataka</span>
+        <span class="backup-stat-val warn">localStorage — samo ovaj uređaj</span>
+      </div>
+      <div class="backup-stat-row">
+        <span class="backup-stat-label">Zadnji backup</span>
+        <span class="backup-stat-val" id="bkp-last-backup">Još nije napravljen ⚠️</span>
+      </div>
+    </div>
+
+    <!-- Export / Import cards -->
+    <div class="backup-grid">
+      <div class="backup-card backup-card-export">
+        <div class="backup-card-icon">📤</div>
+        <h3>Izvezi podatke</h3>
+        <p>Preuzmi sve svoje treninge i kardio sessione kao JSON datoteku. Spremi je na Google Drive, iCloud ili USB — siguran backup uvijek u tvojim rukama.</p>
+        <button class="btn btn-green" onclick="exportData()">⬇️ Preuzmi Backup</button>
+      </div>
+      <div class="backup-card backup-card-import">
+        <div class="backup-card-icon">📥</div>
+        <h3>Uvezi podatke</h3>
+        <p>Učitaj prethodno izvezenu JSON datoteku. Korisno pri promjeni mobitela, reinstalaciji browsera ili za sinkronizaciju između uređaja.</p>
+        <button class="btn btn-primary" onclick="document.getElementById('import-file-input').click()">📂 Učitaj Backup</button>
+        <input type="file" id="import-file-input" accept=".json" style="display:none;" onchange="importData(event)">
+        <div class="drop-zone" id="drop-zone" onclick="document.getElementById('import-file-input').click()">
+          <div class="drop-zone-icon">🗂️</div>
+          <div>Ili povuci JSON datoteku ovdje</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="health-box" style="background:rgba(91,155,213,0.07);border-color:rgba(91,155,213,0.25);">
+      <h4 style="color:var(--blue);">📋 Kako koristiti Backup</h4>
+      <ul>
+        <li>Klikni <strong style="color:var(--green);">Preuzmi Backup</strong> — preuzima se <code style="background:var(--bg3);padding:1px 6px;border-radius:3px;font-size:12px;">ironlog-backup.json</code> datoteka</li>
+        <li>Spremi je na <strong>Google Drive / iCloud / email sebi</strong> — dostupna s bilo kojeg uređaja</li>
+        <li>Na novom uređaju: otvori app u browseru → Backup → <strong style="color:var(--blue);">Učitaj Backup</strong></li>
+        <li>Preporučeno: napravi backup <strong>jednom tjedno</strong> ili nakon svakog treninga</li>
+        <li>iOS Safari briše localStorage nakon 7 dana nekorištenja — backup je jedina zaštita!</li>
+      </ul>
+    </div>
+
+    <!-- Backup history log -->
+    <div class="section-title">Povijest Backupa</div>
+    <div id="backup-history-list">
+      <div class="empty-state" style="padding:24px;">
+        <div class="icon" style="font-size:32px;">📁</div>
+        <p>Još nije napravljen backup</p>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- BOTTOM NAV (mobile only) -->
+<nav class="bottom-nav">
+  <div class="bottom-nav-item active" onclick="showPage('dashboard')" id="bnav-dashboard">
+    📊<span>Dash</span>
+  </div>
+  <div class="bottom-nav-item" onclick="showPage('plan')" id="bnav-plan">
+    📋<span>Plan</span>
+  </div>
+  <div class="bottom-nav-item" onclick="showPage('log')" id="bnav-log">
+    💪<span>Trening</span>
+  </div>
+  <div class="bottom-nav-item" onclick="showPage('kardio')" id="bnav-kardio">
+    🚴<span>Kardio</span>
+  </div>
+  <div class="bottom-nav-item" onclick="showPage('napredak')" id="bnav-napredak">
+    📈<span>Rast</span>
+  </div>
+  <div class="bottom-nav-item" onclick="showPage('backup')" id="bnav-backup">
+    💾<span>Backup</span>
+  </div>
+</nav>
+
+<!-- SAVE MODAL -->
+<div class="modal-overlay" id="saveModal">
+  <div class="modal">
+    <h3>✅ Spremi Trening</h3>
+    <p style="color:var(--text2);margin-bottom:20px;font-size:14px;">Potvrdi završetak treninga i spremi u povijest.</p>
+    <div class="form-group">
+      <label>Ukupno trajanje (min)</label>
+      <input type="number" id="save-duration" placeholder="60">
+    </div>
+    <div style="margin-top:12px;">
+      <p style="font-size:13px;color:var(--text3);">Ukupni volumen: <strong style="color:var(--accent)" id="save-volume-preview">0 kg</strong></p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeSaveModal()">Odustani</button>
+      <button class="btn btn-green" onclick="saveWorkout()">💾 Spremi</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==============================
+// DATA STORAGE
+// ==============================
+const DB = {
+  get: (key) => { try { return JSON.parse(localStorage.getItem(key)) || []; } catch(e) { return []; } },
+  set: (key, val) => localStorage.setItem(key, JSON.stringify(val)),
+};
+
+const WORKOUTS_KEY = 'ironlog_workouts';
+const CARDIO_KEY = 'ironlog_cardio';
+
+// ==============================
+// TRAINING PLAN DATA
+// ==============================
+const PLAN = {
+  faza1: [
+    {
+      id: 'f1a',
+      name: 'Trening A',
+      day: 'Ponedjeljak',
+      type: 'Full Body',
+      exercises: [
+        { name: 'Goblet Squat (bučica)', sets: 3, reps: '10–12', note: 'Stopala širina ramena, koljena prema prstima' },
+        { name: 'Bench Press (sipka/bučice)', sets: 3, reps: '8–10', note: 'Lopatice stisnute, laktovi 45° od tijela' },
+        { name: 'Romanian Deadlift', sets: 3, reps: '10', note: 'Leđa ravna, šipka blizu tijela, osjet u zadnjici' },
+        { name: 'Seated Dumbbell Press', sets: 3, reps: '10–12', note: 'Sjediti na bench klupi, kontroliran pokret' },
+        { name: 'Elastic Band Row', sets: 3, reps: '12–15', note: 'Vuci prema pupku, drži 1 sec na kraju' },
+        { name: 'Plank', sets: 3, reps: '30–45 sec', note: 'Neutralna kičma, ne drži dah' },
+      ]
+    },
+    {
+      id: 'f1b',
+      name: 'Trening B',
+      day: 'Srijeda',
+      type: 'Full Body',
+      exercises: [
+        { name: 'Deadlift (sipka, tehnika)', sets: 3, reps: '6–8', note: 'Fokus na tehniku — ne forsirati težinu' },
+        { name: 'Incline Dumbbell Press', sets: 3, reps: '10–12', note: 'Klupa na 30–45°, ravnomjeran pritisak' },
+        { name: 'Dumbbell Lunges', sets: 3, reps: '10/noga', note: 'Koljeno ne prelazi prste, torzo uspravan' },
+        { name: 'Dumbbell Row (jednoručni)', sets: 3, reps: '10/strana', note: 'Lakat ide ravno nazad-gore' },
+        { name: 'Elastic Band Pull-Apart', sets: 3, reps: '15', note: 'Posturalni mišići — bitan za sjedilački posao' },
+        { name: 'Dead Bug (core)', sets: 3, reps: '8/strana', note: 'Sporo i kontrolirano' },
+      ]
+    },
+    {
+      id: 'f1c',
+      name: 'Trening C',
+      day: 'Petak',
+      type: 'Full Body',
+      exercises: [
+        { name: 'Back Squat (sipka, half rack)', sets: 3, reps: '8', note: 'Počni lagano, savladi pokret' },
+        { name: 'Floor Press (bučice)', sets: 3, reps: '10–12', note: 'Na podu, alternativa ako imaš bol u ramenu' },
+        { name: 'Glute Bridge / Hip Thrust', sets: 3, reps: '12–15', note: 'Aktivira stražnjicu koja slabi od sjedenja' },
+        { name: 'Dumbbell Lateral Raise', sets: 3, reps: '12–15', note: 'Lagano! Laktovi blago savijeni' },
+        { name: 'Elastic Band Face Pull', sets: 3, reps: '15–20', note: 'Zdravlje rotatornih mišića ramena' },
+        { name: "Farmer's Carry (bučice)", sets: 3, reps: '20–30m', note: 'Core, grip, postura' },
+      ]
+    },
+  ],
+  faza2: [
+    {
+      id: 'f2dl1',
+      name: 'Donji Dio 1',
+      day: 'Ponedjeljak',
+      type: 'Lower',
+      exercises: [
+        { name: 'Back Squat (sipka)', sets: 4, reps: '6–8', note: '' },
+        { name: 'Romanian Deadlift', sets: 3, reps: '10', note: '' },
+        { name: 'Walking Lunges (bučice)', sets: 3, reps: '10/noga', note: '' },
+        { name: 'Leg Curl (elastična traka)', sets: 3, reps: '12–15', note: 'Ležeći na podu' },
+        { name: 'Calf Raise (stepenica)', sets: 3, reps: '15–20', note: '' },
+        { name: 'Ab Wheel / Plank', sets: 3, reps: '—', note: '' },
+      ]
+    },
+    {
+      id: 'f2go1',
+      name: 'Gornji Dio 1',
+      day: 'Utorak',
+      type: 'Upper',
+      exercises: [
+        { name: 'Bench Press (sipka)', sets: 4, reps: '6–8', note: '' },
+        { name: 'Bent-Over Row (sipka)', sets: 4, reps: '6–8', note: '' },
+        { name: 'Incline DB Press', sets: 3, reps: '10–12', note: '' },
+        { name: 'Seated Cable/Band Row', sets: 3, reps: '12', note: '' },
+        { name: 'Overhead Press (bučice)', sets: 3, reps: '10', note: '' },
+        { name: 'Band Pull-Apart + Face Pull', sets: 3, reps: '15 svake', note: '' },
+      ]
+    },
+    {
+      id: 'f2dl2',
+      name: 'Donji Dio 2',
+      day: 'Četvrtak',
+      type: 'Lower',
+      exercises: [
+        { name: 'Deadlift (sipka)', sets: 4, reps: '5', note: '' },
+        { name: 'Goblet/Front Squat', sets: 3, reps: '10', note: '' },
+        { name: 'Hip Thrust (s težinom)', sets: 4, reps: '12', note: '' },
+        { name: 'Bulgarian Split Squat', sets: 3, reps: '8/noga', note: '' },
+        { name: 'Core Circuit (3 vježbe)', sets: 3, reps: '—', note: '' },
+      ]
+    },
+    {
+      id: 'f2go2',
+      name: 'Gornji Dio 2',
+      day: 'Petak',
+      type: 'Upper',
+      exercises: [
+        { name: 'Dumbbell Press (varijacija)', sets: 4, reps: '8–10', note: '' },
+        { name: 'Dumbbell Row', sets: 4, reps: '8–10', note: '' },
+        { name: 'Arnold Press', sets: 3, reps: '10–12', note: '' },
+        { name: 'Triceps Pushdown (traka)', sets: 3, reps: '12–15', note: '' },
+        { name: 'Biceps Curl (bučice)', sets: 3, reps: '12', note: '' },
+        { name: 'Band Pull-Apart', sets: 3, reps: '20', note: '' },
+      ]
+    },
+  ]
+};
+
+const ALL_DAYS = [...PLAN.faza1, ...PLAN.faza2];
+
+// ==============================
+// NAVIGATION
+// ==============================
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.bottom-nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  // Sidebar desktop nav
+  const sidebarPages = ['dashboard','plan','log','kardio','napredak','povijest'];
+  const idx = sidebarPages.indexOf(id);
+  if (idx >= 0) document.querySelectorAll('.nav-item')[idx].classList.add('active');
+  // Bottom nav
+  const bnav = document.getElementById('bnav-' + id);
+  if (bnav) bnav.classList.add('active');
+  // Sidebar footer backup highlight
+  const sidebarBackup = document.getElementById('bnav-sidebar-backup');
+  if (sidebarBackup) sidebarBackup.style.color = id === 'backup' ? 'var(--accent)' : '';
+  window.scrollTo(0, 0);
+  if (id === 'dashboard') updateDashboard();
+  if (id === 'napredak') updateProgress();
+  if (id === 'povijest') renderHistory();
+  if (id === 'kardio') renderCardioHistory();
+  if (id === 'backup') updateBackupPage();
+}
+
+// ==============================
+// INIT
+// ==============================
+document.addEventListener('DOMContentLoaded', () => {
+  // Set today
+  const now = new Date();
+  document.getElementById('today-date').innerHTML = now.toLocaleDateString('hr-HR', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+  const todayStr = now.toISOString().split('T')[0];
+  document.getElementById('log-date').value = todayStr;
+  document.getElementById('cardio-date').value = todayStr;
+
+  renderPlan();
+  updateDashboard();
+  populateExerciseSelect();
+});
+
+// ==============================
+// RENDER PLAN
+// ==============================
+function renderPlan() {
+  renderPlanSection('plan-faza1', PLAN.faza1);
+  renderPlanSection('plan-faza2', PLAN.faza2);
+}
+
+function renderPlanSection(containerId, days) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = days.map(day => `
+    <div class="training-day-card">
+      <div class="training-day-header" onclick="toggleDay('day-${day.id}', this)">
+        <div class="day-badge">${day.day.substring(0,3).toUpperCase()}</div>
+        <h4>${day.name} — ${day.day}</h4>
+        <span class="badge ${day.type === 'Upper' ? 'badge-blue' : day.type === 'Lower' ? 'badge-green' : 'badge-orange'}">${day.type}</span>
+        <span class="toggle-arrow">▼</span>
+      </div>
+      <div class="training-day-body" id="day-${day.id}" style="display:none;">
+        <div style="display:grid;grid-template-columns:1fr 70px 120px;gap:12px;padding:10px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);">
+          <div>Vježba</div><div style="text-align:center">Serije</div><div style="text-align:center">Ponavljanja</div>
+        </div>
+        ${day.exercises.map(ex => `
+          <div class="exercise-row">
+            <div>
+              <div class="exercise-name">${ex.name}</div>
+              ${ex.note ? `<div class="exercise-note">${ex.note}</div>` : ''}
+            </div>
+            <div class="exercise-sets">${ex.sets}</div>
+            <div class="exercise-reps">${ex.reps}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleDay(id, header) {
+  const body = document.getElementById(id);
+  const arrow = header.querySelector('.toggle-arrow');
+  const isOpen = body.style.display !== 'none';
+  body.style.display = isOpen ? 'none' : 'block';
+  arrow.classList.toggle('open', !isOpen);
+}
+
+// ==============================
+// WORKOUT LOG TEMPLATE
+// ==============================
+function loadWorkoutTemplate() {
+  const dayId = document.getElementById('log-day-select').value;
+  const area = document.getElementById('workout-log-area');
+  if (!dayId) { area.innerHTML = ''; return; }
+
+  const day = ALL_DAYS.find(d => d.id === dayId);
+  if (!day) return;
+
+  area.innerHTML = day.exercises.map((ex, ei) => `
+    <div class="exercise-block">
+      <div class="exercise-block-header">
+        <h4>${ex.name}</h4>
+        <span style="color:var(--text3);font-size:13px;">${ex.reps} rep</span>
+      </div>
+      <div class="exercise-block-body">
+        <div class="set-header">
+          <div>Set</div>
+          <div>Vježba</div>
+          <div style="text-align:center">Težina (kg)</div>
+          <div style="text-align:center">Reps</div>
+          <div style="text-align:center">RPE</div>
+          <div style="text-align:center">✓</div>
+        </div>
+        ${Array.from({length: ex.sets}, (_, si) => `
+          <div class="exercise-set-row" id="setrow-${ei}-${si}">
+            <div class="set-num">${si+1}</div>
+            <div style="font-size:13px;color:var(--text3);">${ex.name.length > 22 ? ex.name.substring(0,22)+'…' : ex.name}</div>
+            <input type="number" class="set-kg" data-ex="${ei}" data-set="${si}" placeholder="kg" oninput="calcVolume()" style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;font-family:Barlow,sans-serif;font-size:14px;text-align:center;width:100%;">
+            <input type="number" class="set-reps" data-ex="${ei}" data-set="${si}" placeholder="${typeof ex.reps === 'string' ? ex.reps.split('–')[0] : ex.reps}" style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;font-family:Barlow,sans-serif;font-size:14px;text-align:center;width:100%;">
+            <input type="number" class="set-rpe" data-ex="${ei}" data-set="${si}" placeholder="RPE" min="1" max="10" style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;font-family:Barlow,sans-serif;font-size:14px;text-align:center;width:100%;">
+            <div class="done-check" onclick="toggleDone(this)" id="done-${ei}-${si}"></div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleDone(el) {
+  el.classList.toggle('checked');
+  el.textContent = el.classList.contains('checked') ? '✓' : '';
+  const row = el.closest('.exercise-set-row');
+  row.style.opacity = el.classList.contains('checked') ? '0.6' : '1';
+}
+
+function calcVolume() {
+  let total = 0;
+  document.querySelectorAll('.set-kg').forEach((kgInput, i) => {
+    const kg = parseFloat(kgInput.value) || 0;
+    const repsInputs = document.querySelectorAll('.set-reps');
+    const reps = parseFloat(repsInputs[i]?.value) || 0;
+    total += kg * reps;
+  });
+  const preview = document.getElementById('save-volume-preview');
+  if (preview) preview.textContent = Math.round(total) + ' kg';
+  return Math.round(total);
+}
+
+// ==============================
+// SAVE WORKOUT
+// ==============================
+function openSaveModal() {
+  const dayId = document.getElementById('log-day-select').value;
+  if (!dayId) { alert('Odaberi trening dan!'); return; }
+  calcVolume();
+  document.getElementById('saveModal').classList.add('open');
+}
+function closeSaveModal() {
+  document.getElementById('saveModal').classList.remove('open');
+}
+
+function saveWorkout() {
+  const dayId = document.getElementById('log-day-select').value;
+  const date = document.getElementById('log-date').value;
+  const duration = parseInt(document.getElementById('save-duration').value) || 0;
+  const notes = document.getElementById('log-notes').value;
+  const day = ALL_DAYS.find(d => d.id === dayId);
+
+  const exerciseLogs = [];
+  day.exercises.forEach((ex, ei) => {
+    const sets = [];
+    for (let si = 0; si < ex.sets; si++) {
+      const kg = parseFloat(document.querySelector(`.set-kg[data-ex="${ei}"][data-set="${si}"]`)?.value) || 0;
+      const reps = parseFloat(document.querySelector(`.set-reps[data-ex="${ei}"][data-set="${si}"]`)?.value) || 0;
+      const rpe = parseFloat(document.querySelector(`.set-rpe[data-ex="${ei}"][data-set="${si}"]`)?.value) || 0;
+      const done = document.getElementById(`done-${ei}-${si}`)?.classList.contains('checked') || false;
+      sets.push({ kg, reps, rpe, done });
+    }
+    exerciseLogs.push({ name: ex.name, sets });
+  });
+
+  const totalVol = exerciseLogs.reduce((sum, ex) => {
+    return sum + ex.sets.reduce((s, set) => s + (set.kg * set.reps), 0);
+  }, 0);
+
+  const workout = {
+    id: Date.now(),
+    date,
+    dayId,
+    dayName: day.name,
+    dayDay: day.day,
+    faza: dayId.startsWith('f1') ? 1 : 2,
+    duration,
+    notes,
+    exercises: exerciseLogs,
+    totalVolume: Math.round(totalVol),
+    type: 'snaga',
+  };
+
+  const workouts = DB.get(WORKOUTS_KEY);
+  workouts.push(workout);
+  DB.set(WORKOUTS_KEY, workouts);
+
+  closeSaveModal();
+  document.getElementById('workout-log-area').innerHTML = '';
+  document.getElementById('log-day-select').value = '';
+  document.getElementById('log-notes').value = '';
+
+  alert(`✅ Trening ${day.name} spremljen!\nVolumen: ${Math.round(totalVol)} kg`);
+}
+
+// ==============================
+// SAVE CARDIO
+// ==============================
+function saveCardio() {
+  const date = document.getElementById('cardio-date').value;
+  const type = document.getElementById('cardio-type').value;
+  const duration = parseInt(document.getElementById('cardio-duration').value) || 0;
+  const hr = parseInt(document.getElementById('cardio-hr').value) || 0;
+  const rpe = parseInt(document.getElementById('cardio-rpe').value) || 0;
+  const notes = document.getElementById('cardio-notes').value;
+
+  if (!duration) { alert('Unesi trajanje!'); return; }
+
+  const hrWarning = hr > 130 ? ' ⚠️ Puls iznad 130!' : '';
+
+  const cardioSession = {
+    id: Date.now(),
+    date,
+    type,
+    duration,
+    hr,
+    rpe,
+    notes: notes + hrWarning,
+  };
+
+  const cardios = DB.get(CARDIO_KEY);
+  cardios.push(cardioSession);
+  DB.set(CARDIO_KEY, cardios);
+
+  document.getElementById('cardio-duration').value = '';
+  document.getElementById('cardio-hr').value = '';
+  document.getElementById('cardio-rpe').value = '';
+  document.getElementById('cardio-notes').value = '';
+
+  renderCardioHistory();
+
+  const msg = hr > 130
+    ? `⚠️ Spremi! Ali puls ${hr} bpm je iznad 130 — preporučena zona 2 je 100–130 bpm!`
+    : `✅ Kardio session spremljen! ${duration} min · ${hr ? hr + ' bpm' : ''}`;
+  alert(msg);
+}
+
+function renderCardioHistory() {
+  const cardios = DB.get(CARDIO_KEY).slice().reverse();
+  const container = document.getElementById('cardio-history-list');
+  if (!cardios.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">🚴</div><p>Još nema zabilježenog kardia</p></div>';
+    return;
+  }
+  const typeNames = { airbike: 'Air Bike (Zona 2)', 'airbike-int': 'Air Bike (Intervali)', hod: 'Hod/Šetnja', bicikl: 'Bicikl', ostalo: 'Ostalo' };
+  container.innerHTML = cardios.map(c => `
+    <div class="history-item">
+      <div class="history-item-left">
+        <h4>${typeNames[c.type] || c.type}</h4>
+        <p>${formatDate(c.date)} ${c.notes ? '· ' + c.notes : ''}</p>
+      </div>
+      <div class="history-stats">
+        <div class="history-stat">
+          <div class="history-stat-val">${c.duration}</div>
+          <div class="history-stat-label">min</div>
+        </div>
+        ${c.hr ? `<div class="history-stat">
+          <div class="history-stat-val" style="color:${c.hr > 130 ? 'var(--red)' : 'var(--green)'}">${c.hr}</div>
+          <div class="history-stat-label">bpm</div>
+        </div>` : ''}
+        ${c.rpe ? `<div class="history-stat">
+          <div class="history-stat-val">${c.rpe}</div>
+          <div class="history-stat-label">RPE</div>
+        </div>` : ''}
+        <button class="btn btn-danger btn-sm" onclick="deleteCardio(${c.id})">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function deleteCardio(id) {
+  const cardios = DB.get(CARDIO_KEY).filter(c => c.id !== id);
+  DB.set(CARDIO_KEY, cardios);
+  renderCardioHistory();
+}
+
+// ==============================
+// DASHBOARD UPDATE
+// ==============================
+const charts = {};
+
+function updateDashboard() {
+  const workouts = DB.get(WORKOUTS_KEY);
+  const cardios = DB.get(CARDIO_KEY);
+  const now = new Date();
+  const startOfWeek = new Date(now);
+  startOfWeek.setDate(now.getDate() - now.getDay() + 1);
+  startOfWeek.setHours(0,0,0,0);
+
+  const weekWorkouts = workouts.filter(w => new Date(w.date) >= startOfWeek);
+  const weekCardios = cardios.filter(c => new Date(c.date) >= startOfWeek);
+  const weekVol = weekWorkouts.reduce((s, w) => s + w.totalVolume, 0);
+
+  document.getElementById('stat-total').textContent = workouts.length;
+  document.getElementById('stat-week').textContent = weekWorkouts.length;
+  document.getElementById('stat-volume').textContent = Math.round(weekVol).toLocaleString('hr');
+  document.getElementById('stat-cardio').textContent = weekCardios.length;
+
+  renderChartWeeklyVol(workouts);
+  renderChartCardio(cardios);
+  renderChartDaily(workouts);
+  renderNextWorkout(workouts);
+}
+
+function renderNextWorkout(workouts) {
+  const container = document.getElementById('next-workout-card');
+  const lastWorkout = workouts.slice().sort((a,b) => new Date(b.date) - new Date(a.date))[0];
+  let nextDay;
+
+  if (!lastWorkout) {
+    nextDay = PLAN.faza1[0];
+  } else {
+    const lastIdx = ALL_DAYS.findIndex(d => d.id === lastWorkout.dayId);
+    nextDay = ALL_DAYS[(lastIdx + 1) % ALL_DAYS.length];
+  }
+
+  container.innerHTML = `
+    <div class="training-day-card" style="border-left:4px solid var(--accent);">
+      <div class="training-day-header" onclick="toggleDay('next-day', this)">
+        <div class="day-badge" style="color:var(--accent);">${nextDay.day.substring(0,3).toUpperCase()}</div>
+        <h4>${nextDay.name} — ${nextDay.day}</h4>
+        <span class="badge badge-orange">Sljedeći</span>
+        <span class="toggle-arrow">▼</span>
+      </div>
+      <div class="training-day-body" id="next-day" style="display:none;">
+        ${nextDay.exercises.map(ex => `
+          <div class="exercise-row">
+            <div><div class="exercise-name">${ex.name}</div>${ex.note ? `<div class="exercise-note">${ex.note}</div>` : ''}</div>
+            <div class="exercise-sets">${ex.sets}</div>
+            <div class="exercise-reps">${ex.reps}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ==============================
+// CHARTS
+// ==============================
+function getWeekLabel(date) {
+  const d = new Date(date);
+  const year = d.getFullYear();
+  const week = getWeekNumber(d);
+  return `T${week}`;
+}
+
+function getWeekNumber(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+}
+
+const CHART_COLORS = {
+  accent: '#f5a623',
+  blue: '#5b9bd5',
+  green: '#4caf7d',
+  red: '#e05555',
+  grid: '#2a2e2f',
+  text: '#6b6560',
+};
+
+const defaultChartOpts = {
+  responsive: true,
+  maintainAspectRatio: true,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { grid: { color: CHART_COLORS.grid }, ticks: { color: CHART_COLORS.text, font: { family: 'Barlow', size: 11 } } },
+    y: { grid: { color: CHART_COLORS.grid }, ticks: { color: CHART_COLORS.text, font: { family: 'Barlow', size: 11 } } }
+  }
+};
+
+function destroyChart(key) {
+  if (charts[key]) { charts[key].destroy(); delete charts[key]; }
+}
+
+function renderChartWeeklyVol(workouts) {
+  destroyChart('weeklyVol');
+  const weekMap = {};
+  workouts.forEach(w => {
+    const wk = getWeekLabel(w.date);
+    weekMap[wk] = (weekMap[wk] || 0) + w.totalVolume;
+  });
+  const last8 = Object.entries(weekMap).slice(-8);
+  const ctx = document.getElementById('chartWeeklyVol').getContext('2d');
+  charts.weeklyVol = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: last8.map(x => x[0]),
+      datasets: [{
+        data: last8.map(x => x[1]),
+        backgroundColor: CHART_COLORS.accent + '99',
+        borderColor: CHART_COLORS.accent,
+        borderWidth: 2,
+        borderRadius: 4,
+      }]
+    },
+    options: { ...defaultChartOpts }
+  });
+}
+
+function renderChartCardio(cardios) {
+  destroyChart('cardio');
+  const weekMap = {};
+  cardios.forEach(c => {
+    const wk = getWeekLabel(c.date);
+    weekMap[wk] = (weekMap[wk] || 0) + c.duration;
+  });
+  const last8 = Object.entries(weekMap).slice(-8);
+  const ctx = document.getElementById('chartCardio').getContext('2d');
+  charts.cardio = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: last8.map(x => x[0]),
+      datasets: [{
+        data: last8.map(x => x[1]),
+        backgroundColor: CHART_COLORS.blue + '99',
+        borderColor: CHART_COLORS.blue,
+        borderWidth: 2,
+        borderRadius: 4,
+      }]
+    },
+    options: { ...defaultChartOpts }
+  });
+}
+
+function renderChartDaily(workouts) {
+  destroyChart('daily');
+  const now = new Date();
+  const days = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    days.push(d.toISOString().split('T')[0]);
+  }
+  const volMap = {};
+  workouts.forEach(w => { volMap[w.date] = (volMap[w.date] || 0) + w.totalVolume; });
+  const ctx = document.getElementById('chartDaily').getContext('2d');
+  charts.daily = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: days.map(d => d.slice(5)),
+      datasets: [{
+        data: days.map(d => volMap[d] || 0),
+        borderColor: CHART_COLORS.accent,
+        backgroundColor: CHART_COLORS.accent + '15',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: CHART_COLORS.accent,
+        pointRadius: 3,
+      }]
+    },
+    options: { ...defaultChartOpts }
+  });
+}
+
+function updateProgress() {
+  const workouts = DB.get(WORKOUTS_KEY);
+  const cardios = DB.get(CARDIO_KEY);
+
+  const totalVol = workouts.reduce((s, w) => s + w.totalVolume, 0);
+  const totalCardioMin = cardios.reduce((s, c) => s + c.duration, 0);
+
+  document.getElementById('prog-total-vol').textContent = Math.round(totalVol).toLocaleString('hr');
+  document.getElementById('prog-total-sessions').textContent = workouts.length;
+  document.getElementById('prog-total-cardio-min').textContent = totalCardioMin;
+  document.getElementById('prog-avg-vol').textContent = workouts.length ? Math.round(totalVol / workouts.length) : 0;
+
+  renderChartMonthly(workouts);
+  renderChartTypeDonut(workouts);
+  renderChartDayDist(workouts);
+}
+
+function renderChartMonthly(workouts) {
+  destroyChart('monthly');
+  const monthMap = {};
+  workouts.forEach(w => {
+    const m = w.date.slice(0, 7);
+    monthMap[m] = (monthMap[m] || 0) + w.totalVolume;
+  });
+  const sorted = Object.entries(monthMap).sort((a,b) => a[0].localeCompare(b[0]));
+  const ctx = document.getElementById('chartMonthly').getContext('2d');
+  charts.monthly = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sorted.map(x => {
+        const [y, m] = x[0].split('-');
+        return ['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Aug','Sep','Okt','Nov','Dec'][parseInt(m)-1] + ' ' + y.slice(2);
+      }),
+      datasets: [{
+        data: sorted.map(x => x[1]),
+        backgroundColor: [CHART_COLORS.accent, CHART_COLORS.blue, CHART_COLORS.green, CHART_COLORS.red].map(c => c + '99'),
+        borderColor: CHART_COLORS.accent,
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: { ...defaultChartOpts, plugins: { legend: { display: false } } }
+  });
+}
+
+function renderChartTypeDonut(workouts) {
+  destroyChart('typeDonut');
+  const types = {};
+  workouts.forEach(w => {
+    const label = w.dayId?.startsWith('f1') ? 'Faza 1 (Full Body)' : 'Faza 2 (Upper/Lower)';
+    types[label] = (types[label] || 0) + 1;
+  });
+  if (!Object.keys(types).length) {
+    document.getElementById('chartTypeDonut').style.display = 'none';
+    return;
+  }
+  const ctx = document.getElementById('chartTypeDonut').getContext('2d');
+  charts.typeDonut = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(types),
+      datasets: [{
+        data: Object.values(types),
+        backgroundColor: [CHART_COLORS.accent + 'cc', CHART_COLORS.red + 'cc', CHART_COLORS.blue + 'cc'],
+        borderColor: '#0d0f0f',
+        borderWidth: 3,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: CHART_COLORS.text, font: { family: 'Barlow' }, padding: 12 } }
+      }
+    }
+  });
+}
+
+function renderChartDayDist(workouts) {
+  destroyChart('dayDist');
+  const days = ['Pon','Uto','Sri','Čet','Pet','Sub','Ned'];
+  const counts = new Array(7).fill(0);
+  workouts.forEach(w => {
+    const d = new Date(w.date).getDay();
+    const idx = d === 0 ? 6 : d - 1;
+    counts[idx]++;
+  });
+  const ctx = document.getElementById('chartDayDist').getContext('2d');
+  charts.dayDist = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: days,
+      datasets: [{
+        data: counts,
+        backgroundColor: counts.map((_, i) => [0, 2, 4].includes(i) ? CHART_COLORS.accent + '99' : CHART_COLORS.blue + '44'),
+        borderColor: counts.map((_, i) => [0, 2, 4].includes(i) ? CHART_COLORS.accent : CHART_COLORS.blue),
+        borderWidth: 2,
+        borderRadius: 4,
+      }]
+    },
+    options: { ...defaultChartOpts }
+  });
+}
+
+function populateExerciseSelect() {
+  const sel = document.getElementById('exercise-tracker-select');
+  const allExercises = new Set();
+  ALL_DAYS.forEach(d => d.exercises.forEach(e => allExercises.add(e.name)));
+  allExercises.forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    sel.appendChild(opt);
+  });
+}
+
+function renderExerciseProgress() {
+  const name = document.getElementById('exercise-tracker-select').value;
+  const box = document.getElementById('exercise-progress-box');
+  if (!name) { box.style.display = 'none'; return; }
+
+  const workouts = DB.get(WORKOUTS_KEY);
+  const dataPoints = [];
+  workouts.forEach(w => {
+    const ex = w.exercises.find(e => e.name === name);
+    if (ex) {
+      const maxKg = Math.max(...ex.sets.map(s => s.kg).filter(k => k > 0));
+      if (maxKg > 0) dataPoints.push({ date: w.date, maxKg });
+    }
+  });
+
+  dataPoints.sort((a,b) => new Date(a.date) - new Date(b.date));
+  box.style.display = 'block';
+  document.getElementById('exercise-prog-title').textContent = name;
+
+  destroyChart('exercise');
+  const ctx = document.getElementById('chartExercise').getContext('2d');
+  charts.exercise = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: dataPoints.map(d => d.date.slice(5)),
+      datasets: [{
+        data: dataPoints.map(d => d.maxKg),
+        borderColor: CHART_COLORS.green,
+        backgroundColor: CHART_COLORS.green + '15',
+        borderWidth: 3,
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: CHART_COLORS.green,
+        pointRadius: 5,
+      }]
+    },
+    options: { ...defaultChartOpts }
+  });
+}
+
+// ==============================
+// HISTORY
+// ==============================
+function renderHistory() {
+  const filter = document.getElementById('history-filter').value;
+  let workouts = DB.get(WORKOUTS_KEY).slice().reverse();
+  let cardios = DB.get(CARDIO_KEY).slice().reverse();
+
+  const container = document.getElementById('history-list');
+
+  if (filter === 'snaga') {
+    if (!workouts.length) {
+      container.innerHTML = '<div class="empty-state"><div class="icon">💪</div><p>Još nema zabilježenih treninga snage</p><p style="margin-top:8px;">Idi na "Bilježi Trening" i dodaj prvi!</p></div>';
+      return;
+    }
+    container.innerHTML = workouts.map(w => renderWorkoutHistoryItem(w)).join('');
+    return;
+  }
+
+  if (filter === 'kardio') {
+    renderCardioHistory();
+    container.innerHTML = '<p style="color:var(--text3);font-size:13px;padding:8px 0;">Kardio povijest pogledaj u "Kardio Log" sekciji.</p>';
+    return;
+  }
+
+  // All
+  let combined = [
+    ...workouts.map(w => ({...w, _type: 'snaga', _date: w.date})),
+    ...cardios.map(c => ({...c, _type: 'kardio', _date: c.date})),
+  ].sort((a,b) => new Date(b._date) - new Date(a._date));
+
+  if (!combined.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>Još nema aktivnosti</p><p style="margin-top:8px;">Počni bilježiti treninge!</p></div>';
+    return;
+  }
+
+  const typeNames = { airbike: 'Air Bike (Z2)', 'airbike-int': 'Air Bike (Int)', hod: 'Hod', bicikl: 'Bicikl', ostalo: 'Ostalo' };
+  container.innerHTML = combined.map(item => {
+    if (item._type === 'snaga') return renderWorkoutHistoryItem(item);
+    return `
+      <div class="history-item">
+        <div class="history-item-left">
+          <h4>🚴 ${typeNames[item.type] || item.type}</h4>
+          <p>${formatDate(item.date)} ${item.notes ? '· ' + item.notes : ''}</p>
+        </div>
+        <div class="history-stats">
+          <div class="history-stat">
+            <div class="history-stat-val" style="color:var(--blue)">${item.duration}</div>
+            <div class="history-stat-label">min</div>
+          </div>
+          ${item.hr ? `<div class="history-stat">
+            <div class="history-stat-val" style="color:${item.hr > 130 ? 'var(--red)' : 'var(--green)'}">${item.hr}</div>
+            <div class="history-stat-label">bpm</div>
+          </div>` : ''}
+          <button class="btn btn-danger btn-sm" onclick="deleteCardio(${item.id}); renderHistory();">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderWorkoutHistoryItem(w) {
+  return `
+    <div class="history-item">
+      <div class="history-item-left">
+        <h4>💪 ${w.dayName} — ${w.dayDay}</h4>
+        <p>${formatDate(w.date)} · Faza ${w.faza} · ${w.notes || ''}</p>
+      </div>
+      <div class="history-stats">
+        <div class="history-stat">
+          <div class="history-stat-val">${w.totalVolume.toLocaleString('hr')}</div>
+          <div class="history-stat-label">kg vol.</div>
+        </div>
+        ${w.duration ? `<div class="history-stat">
+          <div class="history-stat-val" style="color:var(--blue)">${w.duration}</div>
+          <div class="history-stat-label">min</div>
+        </div>` : ''}
+        <div class="history-stat">
+          <div class="history-stat-val" style="color:var(--green)">${w.exercises.length}</div>
+          <div class="history-stat-label">vježbi</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deleteWorkout(${w.id})">✕</button>
+      </div>
+    </div>
+  `;
+}
+
+function deleteWorkout(id) {
+  if (!confirm('Briši ovaj trening?')) return;
+  const workouts = DB.get(WORKOUTS_KEY).filter(w => w.id !== id);
+  DB.set(WORKOUTS_KEY, workouts);
+  renderHistory();
+}
+
+function confirmClear() {
+  if (!confirm('⚠️ Briši SVE podatke? Ovo je nepovratno!')) return;
+  localStorage.removeItem(WORKOUTS_KEY);
+  localStorage.removeItem(CARDIO_KEY);
+  renderHistory();
+  updateDashboard();
+}
+
+// ==============================
+// BACKUP & RESTORE
+// ==============================
+const BACKUP_LOG_KEY = 'ironlog_backup_log';
+
+function updateBackupPage() {
+  const workouts = DB.get(WORKOUTS_KEY);
+  const cardios = DB.get(CARDIO_KEY);
+  const totalVol = workouts.reduce((s, w) => s + (w.totalVolume || 0), 0);
+
+  document.getElementById('bkp-workouts').textContent = workouts.length;
+  document.getElementById('bkp-cardios').textContent = cardios.length;
+  document.getElementById('bkp-volume').textContent = Math.round(totalVol).toLocaleString('hr') + ' kg';
+
+  // Last backup
+  const log = DB.get(BACKUP_LOG_KEY);
+  const lastEl = document.getElementById('bkp-last-backup');
+  if (log.length) {
+    const last = log[log.length - 1];
+    lastEl.textContent = formatDate(last.date.split('T')[0]) + ' u ' + last.date.split('T')[1].slice(0,5);
+    lastEl.className = 'backup-stat-val good';
+  } else {
+    lastEl.textContent = 'Još nije napravljen ⚠️';
+    lastEl.className = 'backup-stat-val bad';
+  }
+
+  renderBackupHistory(log);
+}
+
+function exportData() {
+  const workouts = DB.get(WORKOUTS_KEY);
+  const cardios  = DB.get(CARDIO_KEY);
+
+  if (!workouts.length && !cardios.length) {
+    alert('Nema podataka za izvoz. Najprije dodaj nekoliko treninga!');
+    return;
+  }
+
+  const exportObj = {
+    version: '1.0',
+    exportedAt: new Date().toISOString(),
+    workouts,
+    cardios,
+  };
+
+  const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const dateStr = new Date().toISOString().split('T')[0];
+  a.href     = url;
+  a.download = `ironlog-backup-${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  // Log this backup
+  const log = DB.get(BACKUP_LOG_KEY);
+  log.push({
+    date: new Date().toISOString(),
+    workouts: workouts.length,
+    cardios: cardios.length,
+    type: 'export',
+  });
+  DB.set(BACKUP_LOG_KEY, log);
+
+  updateBackupPage();
+  alert(`✅ Backup preuzet!\n\n${workouts.length} treninga + ${cardios.length} kardio sessiona\n\nSpremi datoteku na Google Drive ili iCloud.`);
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+
+      // Validate structure
+      if (!data.workouts || !data.cardios) {
+        alert('❌ Nevažeća datoteka! Ovo nije IronLog backup JSON.');
+        return;
+      }
+
+      const existingWorkouts = DB.get(WORKOUTS_KEY);
+      const existingCardios  = DB.get(CARDIO_KEY);
+      const hasExisting = existingWorkouts.length > 0 || existingCardios.length > 0;
+
+      let mode = 'replace';
+      if (hasExisting) {
+        const choice = confirm(
+          `Pronađeno ${data.workouts.length} treninga i ${data.cardios.length} kardio sessiona u backup datoteci.\n\n` +
+          `Trenutno imaš ${existingWorkouts.length} treninga i ${existingCardios.length} kardio sessiona na ovom uređaju.\n\n` +
+          `Pritisni OK za SPAJANJE (zadrži postojeće + dodaj iz backupa)\n` +
+          `Pritisni Odustani za ZAMJENU (briši postojeće, učitaj backup)`
+        );
+        mode = choice ? 'merge' : 'replace';
+      }
+
+      if (mode === 'merge') {
+        // Merge — deduplicate by id
+        const existingIds = new Set(existingWorkouts.map(w => w.id));
+        const newWorkouts = data.workouts.filter(w => !existingIds.has(w.id));
+        const existingCardioIds = new Set(existingCardios.map(c => c.id));
+        const newCardios = data.cardios.filter(c => !existingCardioIds.has(c.id));
+
+        DB.set(WORKOUTS_KEY, [...existingWorkouts, ...newWorkouts]);
+        DB.set(CARDIO_KEY, [...existingCardios, ...newCardios]);
+
+        alert(`✅ Podaci spojeni!\n+${newWorkouts.length} novih treninga\n+${newCardios.length} novih kardio sessiona`);
+      } else {
+        DB.set(WORKOUTS_KEY, data.workouts);
+        DB.set(CARDIO_KEY, data.cardios);
+        alert(`✅ Podaci učitani!\n${data.workouts.length} treninga\n${data.cardios.length} kardio sessiona`);
+      }
+
+      // Log import
+      const log = DB.get(BACKUP_LOG_KEY);
+      log.push({
+        date: new Date().toISOString(),
+        workouts: data.workouts.length,
+        cardios: data.cardios.length,
+        type: 'import',
+        filename: file.name,
+      });
+      DB.set(BACKUP_LOG_KEY, log);
+
+      updateBackupPage();
+
+    } catch (err) {
+      alert('❌ Greška pri čitanju datoteke. Provjeri da li je to ispravna IronLog JSON datoteka.');
+    }
+  };
+  reader.readAsText(file);
+  // Reset input so same file can be re-imported
+  event.target.value = '';
+}
+
+function renderBackupHistory(log) {
+  const container = document.getElementById('backup-history-list');
+  if (!log || !log.length) {
+    container.innerHTML = '<div class="empty-state" style="padding:24px;"><div class="icon" style="font-size:32px;">📁</div><p>Još nije napravljen backup</p></div>';
+    return;
+  }
+  const reversed = [...log].reverse().slice(0, 10);
+  container.innerHTML = reversed.map(entry => `
+    <div class="backup-history-item">
+      <div class="backup-history-item-left">
+        ${entry.type === 'export' ? '📤 Izvoz' : '📥 Uvoz'}
+        — ${entry.workouts} treninga, ${entry.cardios} kardio
+        ${entry.filename ? `<span style="color:var(--text3);font-size:11px;"> · ${entry.filename}</span>` : ''}
+      </div>
+      <div class="backup-history-item-right">
+        ${new Date(entry.date).toLocaleDateString('hr-HR', {day:'numeric', month:'short'})}
+        u ${entry.date.split('T')[1].slice(0,5)}
+      </div>
+    </div>
+  `).join('');
+}
+
+// Drag & Drop za import
+document.addEventListener('DOMContentLoaded', () => {
+  const dropZone = document.getElementById('drop-zone');
+  if (!dropZone) return;
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.endsWith('.json')) {
+      importData({ target: { files: [file], value: '' } });
+    } else {
+      alert('Molim učitaj .json datoteku.');
+    }
+  });
+});
+
+
+function formatDate(dateStr) {
+  return new Date(dateStr).toLocaleDateString('hr-HR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+<!-- ── SERVICE WORKER REGISTRACIJA ── -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => {
+        console.log('[IronLog] Service Worker registriran:', reg.scope);
+        // Provjeri ima li update
+        reg.addEventListener('updatefound', () => {
+          const newSW = reg.installing;
+          newSW.addEventListener('statechange', () => {
+            if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
+              // Nova verzija dostupna
+              const banner = document.createElement('div');
+              banner.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#f5a623;color:#000;padding:10px 20px;border-radius:8px;font-family:Barlow Condensed,sans-serif;font-weight:700;font-size:14px;z-index:9999;cursor:pointer;text-transform:uppercase;letter-spacing:0.05em;';
+              banner.textContent = '🔄 Nova verzija dostupna — klikni za update';
+              banner.onclick = () => window.location.reload();
+              document.body.appendChild(banner);
+              setTimeout(() => banner.remove(), 8000);
+            }
+          });
+        });
+      })
+      .catch(err => console.warn('[IronLog] SW greška:', err));
+  });
+}
+</script>
+</body>
+</html>
